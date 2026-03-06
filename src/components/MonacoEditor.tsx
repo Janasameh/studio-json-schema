@@ -16,7 +16,7 @@ import {
   type SchemaDocument,
 } from "@hyperjump/json-schema/experimental";
 
-import Editor, { type OnMount } from "@monaco-editor/react";
+import Editor from "@monaco-editor/react";
 import type { editor } from "monaco-editor";
 import defaultSchema from "../data/defaultJSONSchema.json";
 import { AppContext } from "../contexts/AppContext";
@@ -96,8 +96,19 @@ const MonacoEditor = () => {
   const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
   const editorPanelRef = useRef<ImperativePanelHandle>(null);
 
-  const handleEditorDidMount: OnMount = (editor) => {
-    editorRef.current = editor;
+  const handleEditorWillMount = (monaco: any) => {
+    if (!monaco) return;
+    monaco.editor.defineTheme("custom-yaml-theme", {
+      base: theme === "light" ? "vs" : "vs-dark",
+      inherit: true,
+      rules: [
+        { token: "type.yaml", foreground: "6d4c41", fontStyle: "bold" },
+        { token: "string.yaml", foreground: "2e7d32" },
+        { token: "number.yaml", foreground: "bf360c" },
+        { token: "boolean.yaml", foreground: "1565c0" },
+      ],
+      colors: {},
+    });
   };
 
   const [compiledSchema, setCompiledSchema] = useState<CompiledSchema | null>(
@@ -249,7 +260,6 @@ const MonacoEditor = () => {
         };
 
         const browser = createBrowser(schemaId, schemaDocument);
-        // @ts-expect-error
         const schema = await getSchema(schemaDocument.baseUri, browser);
 
         setCompiledSchema(await compile(schema));
@@ -305,13 +315,13 @@ const MonacoEditor = () => {
             width="100%"
             language={schemaFormat}
             value={schemaText}
-            theme={theme === "light" ? "vs-light" : "vs-dark"}
-            options={{
-              minimap: { enabled: false },
-              occurrencesHighlight: "off",
-            }}
+          theme={
+    schemaFormat === "yaml"             // IF schemaFormat is "yaml"
+      ? "custom-yaml-theme"             // THEN use this
+      : (theme === "light" ? "vs" : "vs-dark") // ELSE use global theme
+  }
             onChange={(value) => setSchemaText(value ?? "")}
-            onMount={handleEditorDidMount}
+            beforeMount={handleEditorWillMount}
           />
           <div className="flex-1 p-2 bg-[var(--validation-bg-color)] text-sm overflow-y-auto">
             <div className={VALIDATION_UI[schemaValidation.status].className}>
@@ -329,7 +339,7 @@ const MonacoEditor = () => {
           </div>
         </PanelResizeHandle>
 
-        <Panel
+         <Panel
           minSize={60}
           className="flex flex-col relative bg-[var(--visualize-bg-color)]"
         >
@@ -339,5 +349,6 @@ const MonacoEditor = () => {
     </div>
   );
 };
+
 
 export default MonacoEditor;
